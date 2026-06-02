@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>渦巻フローフィールド — アプリ工場 #259</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: -apple-system, "Hiragino Sans", "Yu Gothic", sans-serif; }
+  input[type=range] { accent-color: #d946ef; }
+  canvas { display:block; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+<header class="bg-gradient-to-r from-purple-700 via-fuchsia-600 to-pink-500 text-white shadow-lg">
+  <div class="max-w-6xl mx-auto px-6 py-8">
+    <div class="flex items-center gap-3 mb-3">
+      <span class="text-3xl" aria-hidden="true">🌪</span>
+      <span class="bg-white/20 backdrop-blur px-3 py-1 rounded-full text-xs font-bold tracking-wider">アプリ工場 #259</span>
+    </div>
+    <h1 class="text-3xl md:text-4xl font-bold mb-2">渦巻フローフィールド</h1>
+    <p class="text-white/90 text-sm md:text-base">自前ノイズで生成した流れ場に沿って数百〜数千の粒子が流れる粒子アート。</p>
+  </div>
+</header>
+
+<main class="max-w-6xl mx-auto px-6 py-8 space-y-6">
+
+  <section class="bg-white rounded-2xl shadow-lg p-6">
+    <div class="flex flex-col lg:flex-row gap-6">
+      <div class="flex-shrink-0 flex flex-col items-center">
+        <canvas id="cv" width="700" height="500" class="bg-slate-900 rounded-xl shadow-inner max-w-full" aria-label="フローフィールド描画キャンバス"></canvas>
+        <div class="mt-4 flex gap-2 flex-wrap justify-center">
+          <button id="toggleBtn" class="bg-fuchsia-600 hover:bg-fuchsia-700 text-white px-4 py-2 rounded-lg font-semibold" aria-label="開始/停止">▶ 開始</button>
+          <button id="resetBtn" class="bg-slate-700 hover:bg-slate-800 text-white px-4 py-2 rounded-lg font-semibold" aria-label="リセット">⟲ リセット</button>
+          <button id="seedBtn" class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-semibold" aria-label="ノイズ種変更">🎲 種変更</button>
+          <button id="dlBtn" class="bg-pink-500 hover:bg-pink-600 text-white px-4 py-2 rounded-lg font-semibold" aria-label="PNG保存">⬇ PNG保存</button>
+        </div>
+      </div>
+
+      <div class="flex-1 space-y-3">
+        <h2 class="text-lg font-bold text-slate-700">🎛 パラメータ</h2>
+
+        <div>
+          <label for="nSl" class="block text-sm font-semibold text-slate-600 mb-1">粒子数 = <span id="nVal" class="text-fuchsia-700">1200</span></label>
+          <input id="nSl" type="range" min="100" max="3000" step="50" value="1200" class="w-full" aria-label="粒子数">
+        </div>
+
+        <div>
+          <label for="scSl" class="block text-sm font-semibold text-slate-600 mb-1">ノイズスケール = <span id="scVal" class="text-fuchsia-700">0.005</span></label>
+          <input id="scSl" type="range" min="0.001" max="0.02" step="0.0005" value="0.005" class="w-full" aria-label="ノイズスケール">
+        </div>
+
+        <div>
+          <label for="rotSl" class="block text-sm font-semibold text-slate-600 mb-1">回転倍率 = <span id="rotVal" class="text-fuchsia-700">2.0</span> π</label>
+          <input id="rotSl" type="range" min="0.5" max="6" step="0.1" value="2.0" class="w-full" aria-label="回転倍率">
+        </div>
+
+        <div>
+          <label for="spSl" class="block text-sm font-semibold text-slate-600 mb-1">速度 = <span id="spVal" class="text-fuchsia-700">1.5</span></label>
+          <input id="spSl" type="range" min="0.2" max="5" step="0.1" value="1.5" class="w-full" aria-label="速度">
+        </div>
+
+        <div>
+          <label for="fadeSl" class="block text-sm font-semibold text-slate-600 mb-1">フェード速度 = <span id="fadeVal" class="text-fuchsia-700">0.03</span></label>
+          <input id="fadeSl" type="range" min="0" max="0.2" step="0.005" value="0.03" class="w-full" aria-label="フェード速度">
+        </div>
+
+        <div>
+          <label for="themeSel" class="block text-sm font-semibold text-slate-600 mb-1">配色テーマ</label>
+          <select id="themeSel" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white" aria-label="配色テーマ">
+            <option value="aurora" selected>aurora（オーロラ）</option>
+            <option value="fire">fire（炎）</option>
+            <option value="ocean">ocean（海）</option>
+            <option value="rainbow">rainbow（虹）</option>
+            <option value="mono">mono（白霧）</option>
+          </select>
+        </div>
+
+        <div class="bg-fuchsia-50 rounded-lg p-3 text-xs text-fuchsia-900">
+          <p class="font-bold mb-1">📊 状態</p>
+          <p>FPS: <span id="fpsNow" class="font-mono">0</span></p>
+          <p>粒子: <span id="pNow" class="font-mono">0</span></p>
+          <p>ノイズ種: <span id="seedNow" class="font-mono">0</span></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bg-white rounded-2xl shadow-lg p-6">
+    <h2 class="text-lg font-bold text-slate-700 mb-2">🌊 アルゴリズム</h2>
+    <p class="text-sm text-slate-600 leading-relaxed">
+      各位置 (x, y) で滑らかなノイズ値 n を生成 → angle = n · 回転倍率 · 2π でベクトル場を構成 →
+      各粒子は (cos(angle), sin(angle)) 方向に動き、軌跡を低 alpha で残します。
+      画面端で反対側にループ。フェード速度を上げると残光が短くなりライブ感が増します。
+    </p>
+  </section>
+
+</main>
+
+<footer class="text-center text-slate-400 text-xs py-6">アプリ工場 #259 — Swirl Flow Field / MIT License</footer>
+
+<script>
+'use strict';
+const LS_KEY = 'app-factory-swirl-flow-field-v1';
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const W = cv.width, H = cv.height;
+
+const el = id => document.getElementById(id);
+const sliders = { n:el('nSl'), sc:el('scSl'), rot:el('rotSl'), sp:el('spSl'), fade:el('fadeSl') };
+const labels = { n:el('nVal'), sc:el('scVal'), rot:el('rotVal'), sp:el('spVal'), fade:el('fadeVal') };
+const themeSel = el('themeSel');
+const fpsEl = el('fpsNow');
+const pEl = el('pNow');
+const seedEl = el('seedNow');
+
+let params = { n:1200, sc:0.005, rot:2.0, sp:1.5, fade:0.03, theme:'aurora' };
+let seed = 42;
+let particles = [];
+let running = false;
+let lastTs = 0, lastFpsTs = 0, frames = 0;
+
+// Simple value-noise (smooth, deterministic by seed)
+function hash2(x,y,s){
+  // integer hash
+  let h = (x|0)*374761393 + (y|0)*668265263 + s*2147483647;
+  h = (h ^ (h >>> 13)) * 1274126177;
+  h = h ^ (h >>> 16);
+  // return in [0,1)
+  return ((h >>> 0) % 100000) / 100000;
+}
+function smoothstep(t){ return t*t*(3-2*t); }
+function noise2(x,y){
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const xf = x - xi, yf = y - yi;
+  const v00 = hash2(xi, yi, seed);
+  const v10 = hash2(xi+1, yi, seed);
+  const v01 = hash2(xi, yi+1, seed);
+  const v11 = hash2(xi+1, yi+1, seed);
+  const u = smoothstep(xf), v = smoothstep(yf);
+  return (v00*(1-u) + v10*u)*(1-v) + (v01*(1-u) + v11*u)*v;
+}
+function fbm(x,y){
+  let total = 0, amp = 0.5, freq = 1;
+  for(let i=0;i<3;i++){
+    total += noise2(x*freq, y*freq) * amp;
+    freq *= 2; amp *= 0.5;
+  }
+  return total;
+}
+
+const themes = {
+  aurora:  ['#a855f7','#22d3ee','#34d399','#facc15','#fb7185','#60a5fa'],
+  fire:    ['#fbbf24','#f97316','#ef4444','#dc2626','#fde68a'],
+  ocean:   ['#0ea5e9','#06b6d4','#67e8f9','#22d3ee','#3b82f6'],
+  rainbow: ['#ef4444','#f97316','#fbbf24','#22c55e','#0ea5e9','#8b5cf6','#ec4899'],
+  mono:    ['#f1f5f9','#cbd5e1','#94a3b8','#e2e8f0'],
+};
+
+function rndColor(){ const a = themes[params.theme]; return a[Math.floor(Math.random()*a.length)]; }
+
+function loadSettings(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(!raw) return;
+    const o = JSON.parse(raw);
+    for(const k of Object.keys(params)){
+      if(o[k] !== undefined){
+        params[k] = o[k];
+        if(sliders[k]) sliders[k].value = String(o[k]);
+      }
+    }
+    themeSel.value = params.theme;
+  }catch(e){}
+}
+function saveSettings(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(params)); }catch(e){}
+}
+function updateLabels(){
+  labels.n.textContent = params.n;
+  labels.sc.textContent = params.sc.toFixed(4);
+  labels.rot.textContent = params.rot.toFixed(1);
+  labels.sp.textContent = params.sp.toFixed(1);
+  labels.fade.textContent = params.fade.toFixed(3);
+  seedEl.textContent = seed;
+}
+
+function initParticles(){
+  particles = [];
+  for(let i=0;i<params.n;i++){
+    particles.push({
+      x: Math.random()*W,
+      y: Math.random()*H,
+      color: rndColor(),
+      life: Math.random()*200
+    });
+  }
+  pEl.textContent = particles.length;
+}
+
+function clearCanvas(full=true){
+  if(full){
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0,0,W,H);
+  } else {
+    ctx.fillStyle = `rgba(15,23,42,${params.fade})`;
+    ctx.fillRect(0,0,W,H);
+  }
+}
+
+function step(){
+  clearCanvas(false);
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 1.1;
+  for(const p of particles){
+    const n = fbm(p.x * params.sc, p.y * params.sc);
+    const angle = n * params.rot * Math.PI * 2;
+    const vx = Math.cos(angle) * params.sp;
+    const vy = Math.sin(angle) * params.sp;
+    const nx = p.x + vx, ny = p.y + vy;
+    ctx.strokeStyle = p.color + 'cc'; // alpha
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(nx, ny);
+    ctx.stroke();
+    p.x = nx; p.y = ny;
+    p.life++;
+    if(p.x < 0) p.x += W;
+    if(p.x >= W) p.x -= W;
+    if(p.y < 0) p.y += H;
+    if(p.y >= H) p.y -= H;
+    if(p.life > 600){
+      p.x = Math.random()*W;
+      p.y = Math.random()*H;
+      p.life = 0;
+      p.color = rndColor();
+    }
+  }
+}
+
+function tick(ts){
+  if(!running) return;
+  step();
+  frames++;
+  if(ts - lastFpsTs > 500){
+    fpsEl.textContent = Math.round(frames * 1000 / (ts - lastFpsTs));
+    frames = 0;
+    lastFpsTs = ts;
+  }
+  requestAnimationFrame(tick);
+}
+
+sliders.n.addEventListener('input', ()=>{
+  params.n = parseInt(sliders.n.value,10);
+  updateLabels(); saveSettings();
+  // adjust particle count without reset
+  if(params.n > particles.length){
+    while(particles.length < params.n){
+      particles.push({ x:Math.random()*W, y:Math.random()*H, color:rndColor(), life:Math.random()*200 });
+    }
+  } else {
+    particles.length = params.n;
+  }
+  pEl.textContent = particles.length;
+});
+sliders.sc.addEventListener('input', ()=>{ params.sc = parseFloat(sliders.sc.value); updateLabels(); saveSettings(); });
+sliders.rot.addEventListener('input', ()=>{ params.rot = parseFloat(sliders.rot.value); updateLabels(); saveSettings(); });
+sliders.sp.addEventListener('input', ()=>{ params.sp = parseFloat(sliders.sp.value); updateLabels(); saveSettings(); });
+sliders.fade.addEventListener('input', ()=>{ params.fade = parseFloat(sliders.fade.value); updateLabels(); saveSettings(); });
+themeSel.addEventListener('change', ()=>{ params.theme = themeSel.value; saveSettings(); });
+
+el('toggleBtn').addEventListener('click', (e)=>{
+  running = !running;
+  e.target.textContent = running ? '⏸ 停止' : '▶ 開始';
+  if(running){ lastFpsTs = performance.now(); frames = 0; requestAnimationFrame(tick); }
+});
+el('resetBtn').addEventListener('click', ()=>{
+  initParticles();
+  clearCanvas(true);
+});
+el('seedBtn').addEventListener('click', ()=>{
+  seed = Math.floor(Math.random()*1000000);
+  seedEl.textContent = seed;
+  initParticles();
+  clearCanvas(true);
+});
+el('dlBtn').addEventListener('click', ()=>{
+  const a = document.createElement('a');
+  a.download = `swirl-flow-${Date.now()}.png`;
+  a.href = cv.toDataURL('image/png');
+  a.click();
+});
+
+loadSettings();
+updateLabels();
+initParticles();
+clearCanvas(true);
+</script>
+</body>
+</html>
